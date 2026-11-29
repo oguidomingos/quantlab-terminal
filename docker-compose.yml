@@ -1,42 +1,49 @@
+# quantlab-terminal stack for Dokploy (Compose service, source = this GitHub repo, branch lab).
+# web (Next.js :3000, Clerk-protected) + api (OpenTerminal Express :4000, market data). The Lab widgets are proxied
+# to the QuantLab FastAPI running in the other stack (LAB_API_URL) over the shared dokploy-network.
+# Required Dokploy env: NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY, CLERK_SECRET_KEY, API_KEY (any random string).
 services:
   api:
     build:
       context: .
       dockerfile: server/Dockerfile
-    # Bound to localhost by default: only this machine can reach the API.
-    # To expose it on your network/internet, bind wider here AND set API_KEY
-    # below explicitly (otherwise a fresh key is generated per container).
-    ports:
-      - "127.0.0.1:4000:4000"
     environment:
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
       - API_KEY=${API_KEY:-}
-      - API_HOST=0.0.0.0 # safe: still only published to 127.0.0.1 above
+      - API_HOST=0.0.0.0
       - WEB_ORIGIN=${WEB_ORIGIN:-http://localhost:3000}
       - DATA_DIR=/app/data
-      # Leave unset unless you put your own trusted reverse proxy in front of
-      # the web service (see README > Security defaults) — otherwise a caller
-      # could forge X-Forwarded-For to dodge the /api/ai rate limit.
-      - TRUST_PROXY=${TRUST_PROXY:-}
     volumes:
       - terminal-data:/app/data
+    expose:
+      - "4000"
+    networks:
+      - dokploy-network
     restart: unless-stopped
 
   web:
     build:
       context: .
       dockerfile: web/Dockerfile
-    ports:
-      - "127.0.0.1:3000:3000"
+      args:
+        - NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=${NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY}
     environment:
       - API_URL=http://api:4000
       - API_KEY=${API_KEY:-}
-      - API_KEY_FILE=/app/data/.api-key
-    volumes:
-      - terminal-data:/app/data:ro
+      - LAB_API_URL=${LAB_API_URL:-http://quantlab-api:8000}
+      - NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=${NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY}
+      - CLERK_SECRET_KEY=${CLERK_SECRET_KEY}
+    expose:
+      - "3000"
     depends_on:
       - api
+    networks:
+      - dokploy-network
     restart: unless-stopped
 
 volumes:
   terminal-data:
+
+networks:
+  dokploy-network:
+    external: true

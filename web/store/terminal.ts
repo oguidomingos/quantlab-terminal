@@ -19,7 +19,14 @@ export type WidgetType =
   | "calendar"
   | "insider"
   | "tv"
-  | "recap";
+  | "recap"
+  // QuantLab widgets (components/lab/*)
+  | "labchart"
+  | "backtests"
+  | "course"
+  | "signals"
+  | "paper"
+  | "labnews";
 
 export type WidgetInstance = {
   id: string;
@@ -48,20 +55,23 @@ type TerminalState = {
   resetWorkspace: () => void;
 };
 
+// QuantLab default workspace: lab chart + backtests + course, signals/paper + news below.
 const DEFAULT_WIDGETS: WidgetInstance[] = [
-  { id: "w-chart", type: "chart", linked: true },
-  { id: "w-quote", type: "quote", linked: true },
-  { id: "w-watchlist", type: "watchlist", linked: false },
-  { id: "w-news", type: "news", linked: true },
-  { id: "w-macro", type: "macro", linked: false },
+  { id: "w-labchart", type: "labchart", linked: false },
+  { id: "w-backtests", type: "backtests", linked: false },
+  { id: "w-course", type: "course", linked: false },
+  { id: "w-signals", type: "signals", linked: false },
+  { id: "w-paper", type: "paper", linked: false },
+  { id: "w-labnews", type: "labnews", linked: false },
 ];
 
 const DEFAULT_LAYOUT: LayoutItem[] = [
-  { i: "w-chart", x: 0, y: 0, w: 7, h: 12 },
-  { i: "w-quote", x: 7, y: 0, w: 5, h: 6 },
-  { i: "w-watchlist", x: 7, y: 6, w: 5, h: 6 },
-  { i: "w-news", x: 0, y: 12, w: 7, h: 7 },
-  { i: "w-macro", x: 7, y: 12, w: 5, h: 7 },
+  { i: "w-labchart", x: 0, y: 0, w: 8, h: 14 },
+  { i: "w-course", x: 8, y: 0, w: 4, h: 14 },
+  { i: "w-backtests", x: 0, y: 14, w: 8, h: 11 },
+  { i: "w-labnews", x: 8, y: 14, w: 4, h: 11 },
+  { i: "w-signals", x: 0, y: 25, w: 6, h: 8 },
+  { i: "w-paper", x: 6, y: 25, w: 6, h: 8 },
 ];
 
 const SIZE_BY_TYPE: Record<WidgetType, { w: number; h: number }> = {
@@ -80,6 +90,12 @@ const SIZE_BY_TYPE: Record<WidgetType, { w: number; h: number }> = {
   insider: { w: 7, h: 9 },
   tv: { w: 6, h: 11 },
   recap: { w: 5, h: 12 },
+  labchart: { w: 8, h: 14 },
+  backtests: { w: 8, h: 11 },
+  course: { w: 4, h: 14 },
+  signals: { w: 6, h: 8 },
+  paper: { w: 6, h: 8 },
+  labnews: { w: 4, h: 11 },
 };
 
 export const useTerminal = create<TerminalState>()(
@@ -132,7 +148,7 @@ export const useTerminal = create<TerminalState>()(
       removeFromWatchlist: (s) => set((st) => ({ watchlist: st.watchlist.filter((x) => x !== s) })),
       resetWorkspace: () => set({ widgets: DEFAULT_WIDGETS, layout: DEFAULT_LAYOUT }),
     }),
-    { name: "openterminal-workspace" }
+    { name: "quantlab-workspace-v1" }
   )
 );
 

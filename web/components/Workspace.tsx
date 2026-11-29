@@ -22,6 +22,12 @@ import InsiderWidget from "./widgets/InsiderWidget";
 import TvWidget from "./widgets/TvWidget";
 import RecapWidget from "./widgets/RecapWidget";
 import WidgetErrorBoundary from "./WidgetErrorBoundary";
+import LabChartWidget from "./lab/LabChartWidget";
+import BacktestsWidget from "./lab/BacktestsWidget";
+import CourseWidget from "./lab/CourseWidget";
+import SignalsWidget from "./lab/SignalsWidget";
+import PaperWidget from "./lab/PaperWidget";
+import LabNewsWidget from "./lab/LabNewsWidget";
 
 const Grid = WidthProvider(GridLayout);
 
@@ -42,6 +48,12 @@ function WidgetBody({ widget }: { widget: WidgetInstance }) {
     case "insider": return <InsiderWidget widget={widget} />;
     case "tv": return <TvWidget />;
     case "recap": return <RecapWidget />;
+    case "labchart": return <LabChartWidget />;
+    case "backtests": return <BacktestsWidget />;
+    case "course": return <CourseWidget />;
+    case "signals": return <SignalsWidget />;
+    case "paper": return <PaperWidget />;
+    case "labnews": return <LabNewsWidget />;
   }
 }
 
@@ -96,6 +108,8 @@ const TITLES: Record<string, string> = {
   heatmap: "Heatmap", screener: "Screener", crypto: "Crypto",
   macro: "Macro / Indexes", options: "Option Chain", portfolio: "Portfolio", ai: "AI Assistant",
   calendar: "Calendar", insider: "Insider Transactions", tv: "Live TV", recap: "Market Recap",
+  labchart: "Lab Chart", backtests: "Backtests", course: "ICT Course", signals: "Signals",
+  paper: "Paper Trade", labnews: "Lab News",
 };
 
 export default function Workspace() {

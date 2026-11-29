@@ -3,6 +3,12 @@
 import { useTerminal, type WidgetType } from "../store/terminal";
 
 const ITEMS: Array<{ type: WidgetType; label: string; key: string }> = [
+  { type: "labchart", label: "LAB CHART", key: "" },
+  { type: "backtests", label: "BACKTESTS", key: "" },
+  { type: "course", label: "ICT COURSE", key: "" },
+  { type: "signals", label: "SIGNALS", key: "" },
+  { type: "paper", label: "PAPER", key: "" },
+  { type: "labnews", label: "LAB NEWS", key: "" },
   { type: "chart", label: "CHART", key: "⌥1" },
   { type: "quote", label: "QUOTE", key: "⌥2" },
   { type: "news", label: "NEWS", key: "⌥3" },
