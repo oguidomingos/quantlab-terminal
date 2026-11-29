@@ -10,7 +10,10 @@ RUN npm run build
 FROM node:22-slim
 WORKDIR /app
 ENV NODE_ENV=production
+ENV PORT=3000
 COPY --from=build /app/.next/standalone ./
 COPY --from=build /app/.next/static ./.next/static
 EXPOSE 3000
-CMD ["node", "server.js"]
+# Docker sets HOSTNAME to the container id; Next standalone binds to that single interface.
+# Force 0.0.0.0 so Traefik can reach the container on dokploy-network.
+CMD ["sh", "-c", "HOSTNAME=0.0.0.0 exec node server.js"]
