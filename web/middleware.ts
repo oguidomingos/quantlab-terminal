@@ -29,6 +29,7 @@ function withEdgeHttps(req: NextRequest): NextRequest {
 
   const url = new URL(req.url);
   url.protocol = "https:";
+  url.hostname = EDGE_HOST;
   url.port = "";
   const headers = new Headers(req.headers);
   headers.set("x-forwarded-proto", "https");
