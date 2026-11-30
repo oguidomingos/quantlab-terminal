@@ -1,6 +1,7 @@
 "use client";
 
-// QuantLab Lab Chart: historical XM candles + backtest trade markers + focus jump + FVG visual overlay.
+// QuantLab Lab Chart: historical candles (XM + Paper 90 yfinance D1) + trade markers
+// (backtest fills and Paper 90 open entries) + focus jump + FVG visual overlay.
 // Times are unix seconds of the XM broker clock stored as UTC; lightweight-charts renders
 // UTCTimestamps in UTC, so the displayed clock == broker clock (Europe/Athens).
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
@@ -71,7 +72,9 @@ function isOffline(err: unknown): boolean {
 
 function tradeLabel(t: LabTrade): string {
   if (t.r !== null && isFinite(t.r)) return `${t.r >= 0 ? "+" : ""}${t.r.toFixed(2)}R`;
-  return `${t.pnl >= 0 ? "+" : ""}${fmt(t.pnl, 2)}`;
+  const n = t.upnl ?? t.pnl;
+  if (t.open) return `${n >= 0 ? "+" : ""}R$ ${fmt(n, 2)}`;
+  return `${n >= 0 ? "+" : ""}${fmt(n, 2)}`;
 }
 
 export default function LabChartWidget() {
@@ -124,7 +127,17 @@ export default function LabChartWidget() {
     staleTime: Infinity,
     retry: 1,
   });
-  const allTrades = useMemo(() => (backtestId ? tradesQ.data ?? [] : []), [backtestId, tradesQ.data]);
+  const paperTradesQ = useQuery({
+    queryKey: ["lab", "paper-trades"],
+    queryFn: lab.paperTrades,
+    refetchInterval: 5 * 60_000,
+    retry: 1,
+  });
+  const allTrades = useMemo(() => {
+    const bt = backtestId ? tradesQ.data ?? [] : [];
+    const paper = paperTradesQ.data ?? [];
+    return bt.length && paper.length ? [...bt, ...paper] : bt.length ? bt : paper;
+  }, [backtestId, tradesQ.data, paperTradesQ.data]);
   const symTrades = useMemo(() => allTrades.filter((t) => t.symbol === symbol), [allTrades, symbol]);
   const otherSymbols = useMemo(() => {
     const m = new Map<string, number>();
@@ -261,9 +274,12 @@ export default function LabChartWidget() {
       const et = snap(t.entry_time);
       if (et !== null) {
         const long = t.side === "long";
+        const open = t.open || !t.exit_time;
         out.push({
           time: ts(et), position: long ? "atPriceBottom" : "atPriceTop", price: t.entry_price,
-          shape: long ? "arrowUp" : "arrowDown", color: long ? UP : DOWN, text: long ? "L" : "S", id: `e${t.id}`,
+          shape: long ? "arrowUp" : "arrowDown", color: long ? UP : DOWN,
+          text: open ? `${long ? "L" : "S"} ${tradeLabel(t)}` : (long ? "L" : "S"),
+          id: `e${t.id}`,
         });
       }
       const xt = snap(t.exit_time);
@@ -336,6 +352,30 @@ export default function LabChartWidget() {
   const symbolOptions = symbolList.some((s) => s.symbol === symbol)
     ? symbolList.map((s) => s.symbol)
     : [symbol, ...symbolList.map((s) => s.symbol)];
+  const paperOpen = new Set((paperTradesQ.data ?? []).map((tr) => tr.symbol));
+  const isPaperSymbol = (symInfo?.source === "yfinance") || paperOpen.has(symbol);
+  const symbolGroups = (() => {
+    const book: string[] = [];
+    const paper: string[] = [];
+    const xm: string[] = [];
+    const seen = new Set<string>();
+    const push = (arr: string[], s: string) => {
+      if (seen.has(s)) return;
+      seen.add(s);
+      arr.push(s);
+    };
+    for (const s of symbolOptions) {
+      const info = symbolList.find((x) => x.symbol === s);
+      if (paperOpen.has(s)) push(book, s);
+      else if (info?.source === "yfinance") push(paper, s);
+      else push(xm, s);
+    }
+    return [
+      book.length ? { label: "Paper 90 · open book", symbols: book } : null,
+      paper.length ? { label: "Paper 90 · universe", symbols: paper } : null,
+      xm.length ? { label: "XM", symbols: xm } : null,
+    ].filter((g): g is { label: string; symbols: string[] } => g !== null);
+  })();
 
   let status: ReactNode = null;
   if (offline) status = <div className="dim">QuantLab API offline</div>;
@@ -346,11 +386,20 @@ export default function LabChartWidget() {
   return (
     <div className="flex flex-col h-full">
       <div className="flex gap-1 p-1 flex-wrap items-center shrink-0 text-[11px]">
-        <select value={symbol} onChange={(e) => setSymbol(e.target.value)} title="symbol (XM)">
-          {symbolOptions.map((s) => (
-            <option key={s} value={s}>{s}</option>
+        <select value={symbol} onChange={(e) => setSymbol(e.target.value)} title="symbol">
+          {symbolGroups.map((g) => (
+            <optgroup key={g.label} label={g.label}>
+              {g.symbols.map((s) => (
+                <option key={s} value={s}>{s}</option>
+              ))}
+            </optgroup>
           ))}
         </select>
+        {isPaperSymbol && (
+          <span className="dim text-[10px]" title="Paper 90 D1 from yfinance. Entry markers use the signal-date close (the runner does not store fills).">
+            PAPER D1
+          </span>
+        )}
         {tfs.map((t) => (
           <button key={t} className={`term-btn ${tf === t ? "active" : ""}`} onClick={() => setTf(t)}>
             {t}
@@ -366,9 +415,9 @@ export default function LabChartWidget() {
         <button
           className={`term-btn ${showTrades ? "active" : ""}`}
           onClick={() => setShowTrades((v) => !v)}
-          title={backtestId ? `backtest ${backtestId}${variant ? ` / ${variant}` : ""}` : "select a backtest to show its trades"}
+          title={backtestId ? `backtest ${backtestId}${variant ? ` / ${variant}` : ""} + Paper 90 entries` : "Paper 90 open entries (and backtest trades when a backtest is selected)"}
         >
-          Trades{backtestId ? ` (${symTrades.length})` : ""}
+          Trades{symTrades.length ? ` (${symTrades.length})` : ""}
         </button>
         <button
           className={`term-btn ${showFvg ? "active" : ""}`}
@@ -383,15 +432,18 @@ export default function LabChartWidget() {
           </button>
         )}
         <span className="flex-1" />
-        <span className="dim text-[10px]">broker time (Athens)</span>
+        <span className="dim text-[10px]">{isPaperSymbol ? "D1 session date (yfinance)" : "broker time (Athens)"}</span>
       </div>
 
-      {backtestId && (tradesQ.isError || otherSymbols.length > 0) && (
+      {(tradesQ.isError || paperTradesQ.isError || otherSymbols.length > 0) && (
         <div className="flex gap-1 px-1 pb-1 flex-wrap items-center shrink-0 text-[10px]">
-          {tradesQ.isError && (
+          {tradesQ.isError && backtestId && (
             <span className="dim">trades: {isOffline(tradesQ.error) ? "QuantLab API offline" : errText(tradesQ.error)}</span>
           )}
-          {otherSymbols.length > 0 && <span className="dim">trades also on:</span>}
+          {paperTradesQ.isError && (
+            <span className="dim">paper entries: {isOffline(paperTradesQ.error) ? "QuantLab API offline" : errText(paperTradesQ.error)}</span>
+          )}
+          {otherSymbols.length > 0 && <span className="dim">entries also on:</span>}
           {otherSymbols.map(([s, n]) => (
             <button key={s} className="term-btn" style={{ fontSize: 10, padding: "0 6px" }} onClick={() => setSymbol(s)}>
               {s} ({n})
@@ -418,8 +470,9 @@ export default function LabChartWidget() {
                 {focusTrade && (
                   <span className="dim">
                     trade #{focusTrade.id} <span className={focusTrade.side === "long" ? "up" : "down"}>{focusTrade.side}</span>{" "}
-                    @ {fmt(focusTrade.entry_price, precision)} →{" "}
-                    <span className={focusTrade.pnl > 0 ? "up" : "down"}>{tradeLabel(focusTrade)}</span>
+                    @ {fmt(focusTrade.entry_price, precision)}
+                    {focusTrade.open ? " · parcial " : " → "}
+                    <span className={(focusTrade.upnl ?? focusTrade.pnl) > 0 ? "up" : "down"}>{tradeLabel(focusTrade)}</span>
                     {focusTrade.reason ? ` (${focusTrade.reason})` : ""}
                   </span>
                 )}

@@ -29,6 +29,7 @@ const EMPTY = "No paper trades yet: the simulator starts after strategies are ap
 
 export default function PaperWidget() {
   const focusAt = useLab((s) => s.focusAt);
+  const setSymbol = useLab((s) => s.setSymbol);
   const [tab, setTab] = useState<Tab>("forward");
 
   const pos = useQuery({ queryKey: ["lab-paper-positions"], queryFn: lab.paperPositions, refetchInterval: POLL });
@@ -218,6 +219,7 @@ export default function PaperWidget() {
 
 /** Paper 90 (reports/prereg/90_paper_forward.md): forward paper of 82A ETF TSMOM + 88A B3 momentum, R$50k notional. */
 function ForwardTab({ d }: { d: import("../../lib/lab").PaperForward }) {
+  const setSymbol = useLab((s) => s.setSymbol);
   const brl = (n: number | undefined) => (n === undefined || !isFinite(n) ? "—" : `R$ ${fmt(n, 0)}`);
   const pct = (n: number | undefined) => (n === undefined || !isFinite(n) ? "—" : `${(n * 100).toFixed(1)}%`);
   const eq = d.equity ?? [];
@@ -248,7 +250,14 @@ function ForwardTab({ d }: { d: import("../../lib/lab").PaperForward }) {
           </div>
           <div className="dim truncate" title={s.weights.map(([k, v]) => `${k} ${(v * 100).toFixed(1)}%`).join("  ")}>
             {s.weights.map(([k, v]) => (
-              <span key={k} className={`${v > 0 ? "up" : "down"} mr-1`}>{k}</span>
+              <span
+                key={k}
+                className={`${v > 0 ? "up" : "down"} mr-1 cursor-pointer`}
+                title={`Open ${k} on Lab chart`}
+                onClick={() => setSymbol(k)}
+              >
+                {k}
+              </span>
             ))}
           </div>
         </div>
@@ -273,7 +282,16 @@ function ForwardTab({ d }: { d: import("../../lib/lab").PaperForward }) {
 }
 
 /** Intraday marked-to-market of the current Paper 90 books. Refreshes every 5 min. */
+function dayUnix(iso: string | null | undefined): number | null {
+  if (!iso) return null;
+  const t = Date.parse(`${iso.slice(0, 10)}T00:00:00Z`);
+  return Number.isFinite(t) ? t / 1000 : null;
+}
+
 function LivePartials() {
+  const focusAt = useLab((s) => s.focusAt);
+  const setSymbol = useLab((s) => s.setSymbol);
+
   const q = useQuery({ queryKey: ["lab-paper-live"], queryFn: lab.paperLive, refetchInterval: LIVE_POLL });
   const money = (n: number | null | undefined, d = 2) =>
     n === null || n === undefined || !isFinite(n) ? "—" : `R$ ${fmt(n, d)}`;
@@ -348,7 +366,13 @@ function LivePartials() {
                   <tr
                     key={a.symbol}
                     className={a.status !== "ok" ? "dim" : undefined}
-                    title={a.status !== "ok" ? a.status : `${a.symbol} entry ${a.entry_date ?? ""}`}
+                    title={a.status !== "ok" ? a.status : `Show ${a.symbol} entry ${a.entry_date ?? ""} on Lab chart`}
+                    onClick={() => {
+                      const time = dayUnix(a.entry_date);
+                      if (time != null) focusAt({ time, symbol: a.symbol, tf: "D1" });
+                      else setSymbol(a.symbol);
+                    }}
+                    style={{ cursor: "pointer" }}
                   >
                     <td className="font-bold">{a.symbol}</td>
                     <td className={a.side === "long" ? "up" : "down"}>{a.side === "long" ? "L" : "S"}</td>

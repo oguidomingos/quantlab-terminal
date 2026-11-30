@@ -6,7 +6,7 @@ export const LAB = "/api/lab";
 export const enc = encodeURIComponent;
 
 export type LabHealth = { ok: boolean; kb: { videos: number; chunks: number; frames: number; rules: number }; data_symbols: number };
-export type LabSymbol = { symbol: string; timeframes: string[] };
+export type LabSymbol = { symbol: string; timeframes: string[]; source?: string };
 export type LabCandle = { time: number; open: number; high: number; low: number; close: number; volume: number };
 
 export type KbCitation = { video_id: string; t_start: number; url: string; idx?: number; title?: string };
@@ -41,6 +41,7 @@ export type LabTrade = {
   id: number; variant: string; symbol: string; side: "long" | "short";
   entry_time: number; entry_price: number; exit_time: number; exit_price: number;
   stop: number | null; target: number | null; pnl: number; r: number | null; reason: string | null;
+  open?: boolean; upnl?: number | null;
 };
 export type EquityPoint = { time: number; equity: number; drawdown: number };
 
@@ -124,6 +125,7 @@ export const lab = {
   paperEquity: () => apiGet<EquityPoint[]>(`${LAB}/paper/equity`),
   paperForward: () => apiGet<PaperForward>(`${LAB}/paper/forward`),
   paperLive: () => apiGet<PaperLive>(`${LAB}/paper/live`),
+  paperTrades: () => apiGet<LabTrade[]>(`${LAB}/paper/trades`),
 
   news: (p: { topic?: NewsTopic; q?: string; limit?: number; refresh?: 0 | 1 } = {}) =>
     apiGet<NewsItem[]>(`${LAB}/news${qs(p)}`),
