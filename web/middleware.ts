@@ -18,8 +18,11 @@ const authorizedParties = [
 
 /** nginx terminates TLS and sets X-Forwarded-Proto=https, but Traefik on :18080
  *  overwrites that to http (trustedIPs does not include 127.0.0.1). Clerk then
- *  mints/validates handshake JWTs with azp "http://lab.expoente.digital". Force
- *  https on the request Clerk sees. Do not change Traefik globally. */
+ *  mints/validates handshake JWTs with azp "http://lab.expoente.digital".
+ *  Restore https via forwarded headers only — do not rewrite req.url to the
+ *  public origin (that made Clerk issue an absolute rewrite to
+ *  https://lab.expoente.digital/clerk_* and the request hairpinned back
+ *  through nginx). Do not change Traefik globally. */
 function withEdgeHttps(req: NextRequest): NextRequest {
   const host = (req.headers.get("x-forwarded-host") ?? req.headers.get("host") ?? req.nextUrl.hostname)
     .split(",")[0]
@@ -27,16 +30,15 @@ function withEdgeHttps(req: NextRequest): NextRequest {
     .split(":")[0];
   if (host !== EDGE_HOST) return req;
 
-  const url = new URL(req.url);
-  url.protocol = "https:";
-  url.hostname = EDGE_HOST;
-  url.port = "";
+  const proto = (req.headers.get("x-forwarded-proto") ?? "").split(",")[0].trim();
+  const xfHost = (req.headers.get("x-forwarded-host") ?? "").split(",")[0].trim();
+  if (proto === "https" && (xfHost === EDGE_HOST || xfHost === "")) return req;
+
   const headers = new Headers(req.headers);
   headers.set("x-forwarded-proto", "https");
   headers.set("x-forwarded-host", EDGE_HOST);
   headers.set("x-forwarded-port", "443");
-  // Only the URL/headers Clerk uses to derive origin; the page/route still sees the original request.
-  return new NextRequest(url, { method: req.method, headers });
+  return new NextRequest(req.url, { method: req.method, headers });
 }
 
 const clerk = clerkMiddleware(
