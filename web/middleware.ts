@@ -34,12 +34,8 @@ function withEdgeHttps(req: NextRequest): NextRequest {
   headers.set("x-forwarded-proto", "https");
   headers.set("x-forwarded-host", EDGE_HOST);
   headers.set("x-forwarded-port", "443");
-  const init: RequestInit & { duplex?: "half" } = { method: req.method, headers };
-  if (req.body) {
-    init.body = req.body;
-    init.duplex = "half";
-  }
-  return new NextRequest(url, init);
+  // Only the URL/headers Clerk uses to derive origin; the page/route still sees the original request.
+  return new NextRequest(url, { method: req.method, headers });
 }
 
 const clerk = clerkMiddleware(
