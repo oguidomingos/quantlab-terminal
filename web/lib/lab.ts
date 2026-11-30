@@ -70,6 +70,21 @@ export type PaperForward = {
   data?: { etf_last?: string; b3_last?: string; fallback?: boolean; lost?: string[]; snapshot?: string };
   sleeves: PaperForwardSleeve[]; equity: EquityPoint[];
 };
+export type PaperLiveAsset = {
+  symbol: string; side: "long" | "short"; weight: number;
+  entry: number | null; entry_date: string | null; last: number | null;
+  pct: number | null; brl: number | null; status: "ok" | "missing_entry" | "missing_last" | string;
+};
+export type PaperLiveSleeve = {
+  key: string; label: string; signal_date: string | null;
+  share: number; notional_brl: number; n_long: number; n_short: number; n_missing: number;
+  total_brl: number; assets: PaperLiveAsset[];
+};
+export type PaperLive = {
+  ok: boolean; last_update?: string; cache_ttl_sec?: number; cached?: boolean;
+  price_error?: string | null; entry_note?: string; capital?: number;
+  run?: string; paper_start?: string; total_brl?: number; sleeves: PaperLiveSleeve[];
+};
 export type NewsTopic = "crypto" | "macro" | "indices";
 export type NewsItem = {
   id: string; title: string; url: string; source: string; published_at: string | null;
@@ -108,6 +123,7 @@ export const lab = {
   paperFills: (limit = 200) => apiGet<PaperFill[]>(`${LAB}/paper/fills${qs({ limit })}`),
   paperEquity: () => apiGet<EquityPoint[]>(`${LAB}/paper/equity`),
   paperForward: () => apiGet<PaperForward>(`${LAB}/paper/forward`),
+  paperLive: () => apiGet<PaperLive>(`${LAB}/paper/live`),
 
   news: (p: { topic?: NewsTopic; q?: string; limit?: number; refresh?: 0 | 1 } = {}) =>
     apiGet<NewsItem[]>(`${LAB}/news${qs(p)}`),

@@ -23,6 +23,7 @@ function px(n: number | null | undefined): string {
 }
 
 const POLL = 30_000;
+const LIVE_POLL = 300_000;
 const OFFLINE = <div className="p-2 dim">QuantLab API offline</div>;
 const EMPTY = "No paper trades yet: the simulator starts after strategies are approved.";
 
@@ -252,6 +253,7 @@ function ForwardTab({ d }: { d: import("../../lib/lab").PaperForward }) {
           </div>
         </div>
       ))}
+      <LivePartials />
       {eq.length >= 2 ? (
         <div className="h-[120px]">
           <ResponsiveContainer width="100%" height="100%">
@@ -266,6 +268,107 @@ function ForwardTab({ d }: { d: import("../../lib/lab").PaperForward }) {
       ) : (
         <div className="dim p-1">Equity curve appears after the first closed forward period (first weekly close after 2026-11-30).</div>
       )}
+    </div>
+  );
+}
+
+/** Intraday marked-to-market of the current Paper 90 books. Refreshes every 5 min. */
+function LivePartials() {
+  const q = useQuery({ queryKey: ["lab-paper-live"], queryFn: lab.paperLive, refetchInterval: LIVE_POLL });
+  const money = (n: number | null | undefined, d = 2) =>
+    n === null || n === undefined || !isFinite(n) ? "—" : `R$ ${fmt(n, d)}`;
+  const fmtPct = (n: number | null | undefined) =>
+    n === null || n === undefined || !isFinite(n) ? "—" : `${n >= 0 ? "+" : ""}${(n * 100).toFixed(2)}%`;
+  if (q.isLoading) return <div className="p-1 dim">Loading parciais…</div>;
+  if (q.isError) {
+    return (
+      <div className="p-1 dim">
+        Could not load parciais ({q.error instanceof Error ? q.error.message : "request failed"}).
+      </div>
+    );
+  }
+  const d = q.data;
+  if (!d?.ok) return <div className="p-1 dim">Paper 90 not started yet.</div>;
+  const clock = d.last_update ? d.last_update.slice(11, 16) : "—";
+  return (
+    <div className="flex flex-col gap-1">
+      <div className="flex gap-3 flex-wrap items-baseline border-t border-[#161616] pt-1">
+        <span
+          className="font-bold amber"
+          title={d.entry_note ?? "Entry = close on the signal date (the runner does not store a fill price)."}
+        >
+          PARCIAIS
+        </span>
+        <span>
+          <span className="dim">total</span>{" "}
+          <span className={pctClass(d.total_brl ?? 0)}>{money(d.total_brl)}</span>
+        </span>
+        <span className="dim" title={d.last_update ?? ""}>
+          atualizado {clock}
+          {d.cached ? " (cache)" : ""}
+        </span>
+        {d.price_error ? (
+          <span className="down" title={d.price_error}>
+            price feed error
+          </span>
+        ) : null}
+        <span className="dim" title={d.entry_note ?? "Entry = close on the signal date (the runner does not store a fill price)."}>
+          entrada = fechamento da data do sinal
+        </span>
+      </div>
+      {(d.sleeves ?? []).map((s) => (
+        <div key={s.key} className="border border-[#262626]">
+          <div className="flex gap-3 flex-wrap p-1">
+            <span className="font-bold">{s.label}</span>
+            <span>
+              <span className="up">{s.n_long}L</span> / <span className="down">{s.n_short}S</span>
+            </span>
+            {s.n_missing ? <span className="down">{s.n_missing} missing</span> : null}
+            <span>
+              <span className="dim">parcial</span>{" "}
+              <span className={pctClass(s.total_brl)}>{money(s.total_brl)}</span>
+            </span>
+          </div>
+          {s.assets.length === 0 ? (
+            <div className="dim p-1">No open book this period (flat / no target weights).</div>
+          ) : (
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Ticker</th>
+                  <th>Side</th>
+                  <th title={d.entry_note ?? "Entry = close on the signal date"}>Entry</th>
+                  <th>Last</th>
+                  <th>%</th>
+                  <th>R$</th>
+                </tr>
+              </thead>
+              <tbody>
+                {s.assets.map((a) => (
+                  <tr
+                    key={a.symbol}
+                    className={a.status !== "ok" ? "dim" : undefined}
+                    title={a.status !== "ok" ? a.status : `${a.symbol} entry ${a.entry_date ?? ""}`}
+                  >
+                    <td className="font-bold">{a.symbol}</td>
+                    <td className={a.side === "long" ? "up" : "down"}>{a.side === "long" ? "L" : "S"}</td>
+                    <td>{px(a.entry)}</td>
+                    <td>{px(a.last)}</td>
+                    <td className={a.pct == null ? "dim" : pctClass(a.pct)}>{fmtPct(a.pct)}</td>
+                    <td className={a.brl == null ? "dim" : pctClass(a.brl)}>{a.brl == null ? "—" : fmt(a.brl, 2)}</td>
+                  </tr>
+                ))}
+                <tr>
+                  <td className="font-bold" colSpan={5}>
+                    Total
+                  </td>
+                  <td className={pctClass(s.total_brl)}>{fmt(s.total_brl, 2)}</td>
+                </tr>
+              </tbody>
+            </table>
+          )}
+        </div>
+      ))}
     </div>
   );
 }
