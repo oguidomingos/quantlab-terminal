@@ -3,10 +3,12 @@
 // custom domain, auth.protect() was rewriting /api/lab/* to /clerk_* (dev-browser-missing)
 // and Next was caching that 404, so the Paper widget never saw the QuantLab data.
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
-import { NextResponse } from "next/server";
+import { NextFetchEvent, NextRequest, NextResponse } from "next/server";
 
 const isPublic = createRouteMatcher(["/sign-in(.*)", "/sign-up(.*)"]);
 const isApi = createRouteMatcher(["/api(.*)"]);
+
+const EDGE_HOST = "lab.expoente.digital";
 
 const authorizedParties = [
   "https://lab.expoente.digital",
@@ -14,7 +16,33 @@ const authorizedParties = [
   "https://driving-primate-362.accounts.dev",
 ];
 
-export default clerkMiddleware(
+/** nginx terminates TLS and sets X-Forwarded-Proto=https, but Traefik on :18080
+ *  overwrites that to http (trustedIPs does not include 127.0.0.1). Clerk then
+ *  mints/validates handshake JWTs with azp "http://lab.expoente.digital". Force
+ *  https on the request Clerk sees. Do not change Traefik globally. */
+function withEdgeHttps(req: NextRequest): NextRequest {
+  const host = (req.headers.get("x-forwarded-host") ?? req.headers.get("host") ?? req.nextUrl.hostname)
+    .split(",")[0]
+    .trim()
+    .split(":")[0];
+  if (host !== EDGE_HOST) return req;
+
+  const url = new URL(req.url);
+  url.protocol = "https:";
+  url.port = "";
+  const headers = new Headers(req.headers);
+  headers.set("x-forwarded-proto", "https");
+  headers.set("x-forwarded-host", EDGE_HOST);
+  headers.set("x-forwarded-port", "443");
+  const init: RequestInit & { duplex?: "half" } = { method: req.method, headers };
+  if (req.body) {
+    init.body = req.body;
+    init.duplex = "half";
+  }
+  return new NextRequest(url, init);
+}
+
+const clerk = clerkMiddleware(
   async (auth, req) => {
     if (isPublic(req)) return;
     if (isApi(req)) {
@@ -32,9 +60,13 @@ export default clerkMiddleware(
   { authorizedParties },
 );
 
+export default function middleware(req: NextRequest, event: NextFetchEvent) {
+  return clerk(withEdgeHttps(req), event);
+}
+
 export const config = {
   matcher: [
-    "/((?!_next|[^?]*\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest)).*)",
+    "/((?!_next|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest)).*)",
     "/(api|trpc)(.*)",
   ],
 };
