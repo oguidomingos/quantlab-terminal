@@ -88,7 +88,11 @@ export default function PaperWidget() {
         {!offline && tab === "forward" &&
           (fw.isLoading ? (
             <div className="p-2 dim">Loading forward paper…</div>
-          ) : fw.isError || !fw.data?.ok ? (
+          ) : fw.isError ? (
+            <div className="p-2 dim">
+              Could not load Paper 90 ({fw.error instanceof Error ? fw.error.message : "request failed"}).
+            </div>
+          ) : !fw.data?.ok ? (
             <div className="p-2 dim">Paper 90 not started yet (data/paper90/status.json missing).</div>
           ) : (
             <ForwardTab d={fw.data} />

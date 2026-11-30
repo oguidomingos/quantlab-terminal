@@ -1,5 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
+
 // Proxy /api/lab/* → QuantLab FastAPI (Python). More specific than app/api/[...path], so Next
 // routes lab calls here and everything else to the original Express API.
 const LAB_API_URL = process.env.LAB_API_URL ?? "http://127.0.0.1:8000";
