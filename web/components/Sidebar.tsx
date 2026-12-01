@@ -8,6 +8,7 @@ const ITEMS: Array<{ type: WidgetType; label: string; key: string }> = [
   { type: "course", label: "ICT COURSE", key: "" },
   { type: "signals", label: "SIGNALS", key: "" },
   { type: "paper", label: "PAPER", key: "" },
+  { type: "capital", label: "CAPITAL", key: "" },
   { type: "labnews", label: "LAB NEWS", key: "" },
   { type: "chart", label: "CHART", key: "⌥1" },
   { type: "quote", label: "QUOTE", key: "⌥2" },

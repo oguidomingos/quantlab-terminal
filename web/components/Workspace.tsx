@@ -27,6 +27,7 @@ import BacktestsWidget from "./lab/BacktestsWidget";
 import CourseWidget from "./lab/CourseWidget";
 import SignalsWidget from "./lab/SignalsWidget";
 import PaperWidget from "./lab/PaperWidget";
+import CapitalWidget from "./lab/CapitalWidget";
 import LabNewsWidget from "./lab/LabNewsWidget";
 
 const Grid = WidthProvider(GridLayout);
@@ -53,6 +54,7 @@ function WidgetBody({ widget }: { widget: WidgetInstance }) {
     case "course": return <CourseWidget />;
     case "signals": return <SignalsWidget />;
     case "paper": return <PaperWidget />;
+    case "capital": return <CapitalWidget />;
     case "labnews": return <LabNewsWidget />;
   }
 }
@@ -109,7 +111,7 @@ const TITLES: Record<string, string> = {
   macro: "Macro / Indexes", options: "Option Chain", portfolio: "Portfolio", ai: "AI Assistant",
   calendar: "Calendar", insider: "Insider Transactions", tv: "Live TV", recap: "Market Recap",
   labchart: "Lab Chart", backtests: "Backtests", course: "ICT Course", signals: "Signals",
-  paper: "Paper Trade", labnews: "Lab News",
+  paper: "Paper Trade", capital: "Capital", labnews: "Lab News",
 };
 
 export default function Workspace() {
