@@ -26,6 +26,7 @@ export type WidgetType =
   | "course"
   | "signals"
   | "paper"
+  | "capital"
   | "labnews";
 
 export type WidgetInstance = {
@@ -63,6 +64,7 @@ const DEFAULT_WIDGETS: WidgetInstance[] = [
   { id: "w-signals", type: "signals", linked: false },
   { id: "w-paper", type: "paper", linked: false },
   { id: "w-labnews", type: "labnews", linked: false },
+  { id: "w-capital", type: "capital", linked: false },
 ];
 
 const DEFAULT_LAYOUT: LayoutItem[] = [
@@ -72,6 +74,7 @@ const DEFAULT_LAYOUT: LayoutItem[] = [
   { i: "w-labnews", x: 8, y: 14, w: 4, h: 11 },
   { i: "w-signals", x: 0, y: 25, w: 6, h: 8 },
   { i: "w-paper", x: 6, y: 25, w: 6, h: 8 },
+  { i: "w-capital", x: 0, y: 33, w: 12, h: 14 },
 ];
 
 const SIZE_BY_TYPE: Record<WidgetType, { w: number; h: number }> = {
@@ -95,6 +98,7 @@ const SIZE_BY_TYPE: Record<WidgetType, { w: number; h: number }> = {
   course: { w: 4, h: 14 },
   signals: { w: 6, h: 8 },
   paper: { w: 6, h: 8 },
+  capital: { w: 12, h: 14 },
   labnews: { w: 4, h: 11 },
 };
 
@@ -148,7 +152,7 @@ export const useTerminal = create<TerminalState>()(
       removeFromWatchlist: (s) => set((st) => ({ watchlist: st.watchlist.filter((x) => x !== s) })),
       resetWorkspace: () => set({ widgets: DEFAULT_WIDGETS, layout: DEFAULT_LAYOUT }),
     }),
-    { name: "quantlab-workspace-v1" }
+    { name: "quantlab-workspace-v2" }
   )
 );
 
